@@ -1,0 +1,101 @@
+{
+  "theme": "dark",
+  "archetype": "Archetype 5 (Jewel & Luxury)",
+  "vibe": "Premium, Depth, Mystery, Feminine Elegance",
+  "domain": "AI Chat Interface (SaaS)",
+  "colors": {
+    "background": "#0A0B10",
+    "surface": "#13151D",
+    "surface_elevated": "#1D1F2B",
+    "primary": "#E8B4B8",
+    "secondary": "#A493B1",
+    "accent": "#F1D6B8",
+    "text_primary": "#F8F9FA",
+    "text_secondary": "#9BA1B0",
+    "border": "#2A2D3E",
+    "border_light": "rgba(255, 255, 255, 0.05)",
+    "ring": "#E8B4B8",
+    "destructive": "#8F2D3A",
+    "success": "#3A6E58"
+  },
+  "typography": {
+    "font_families": {
+      "heading": "'Cormorant Garamond', serif",
+      "body": "'Outfit', sans-serif",
+      "mono": "'JetBrains Mono', monospace"
+    },
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tighter font-light",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-light",
+      "h3": "text-xl sm:text-2xl tracking-tight",
+      "h4": "text-lg sm:text-xl",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm tracking-wide",
+      "overline": "text-xs uppercase tracking-[0.2em] font-medium"
+    },
+    "instructions": "Never use Inter or Roboto. Use Cormorant Garamond for main headings and emotional text. Use Outfit for all functional UI text. Bold is discouraged for headings; prefer font-light or font-medium to maintain the elegant luxury aesthetic."
+  },
+  "layout_and_spacing": {
+    "philosophy": "Generous Spacing Philosophy. Use p-6, p-8, p-12 extensively to create breathing room. Do not cram elements.",
+    "patterns": {
+      "app_shell": "A fixed left sidebar (w-64 or w-72 on desktop, hidden on mobile) with the main chat interface taking the remaining width. The main chat container should center its content with max-w-4xl.",
+      "chat_blocks": "AI responses should be visually distinct blocks (bg-[#13151D] with 1px border border-white/5 and rounded-2xl). User messages should be aligned right or distinctly styled.",
+      "input_bar": "Fixed floating bar at the bottom. Use backdrop-blur-2xl with bg-[#13151D]/80 and a soft glow on focus (ring-1 ring-[#E8B4B8]/50).",
+      "grids": "Use Mode B: 'Control Room' for the Personality dashboard settings. Use Mode A: 'Tetris' for generated media galleries."
+    },
+    "surfaces": {
+      "headers": "Crystal Glassmorphism: backdrop-blur-2xl bg-[#0A0B10]/60 with a delicate 1px border-b border-white/5.",
+      "cards": "Flat solid surfaces with subtle inner borders (border-white/5) to separate from background. No heavy box-shadows; use elevation via lightness instead.",
+      "active_states": "Use the 'Tracing Beam' effect for active AI generation states, using a soft #E8B4B8 gradient."
+    }
+  },
+  "motion_and_interaction": {
+    "philosophy": "Smooth, deliberate, and serene. No sudden snaps.",
+    "hover_states": "Hover states must explicitly set text color (e.g., hover:text-[#E8B4B8]). Subtle lifts (-translate-y-0.5) and slight brightness increases for cards.",
+    "animations": "Use Framer Motion for chat block entrance (fade up, stagger). For 'Creative/Free Thinker Mode' activation, animate a soft gradient glow on the background or input bar.",
+    "libraries_required": [
+      "framer-motion",
+      "lucide-react",
+      "@phosphor-icons/react"
+    ]
+  },
+  "media": {
+    "image_urls": {
+      "ai_avatar": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/afce95ee-e6b0-485b-86c0-016f274cbcb7/images/0dc17ec4e0a6e04873e6c2b4b0405f0d228021f29453be274e3cdcfc4cc16307.png",
+        "description": "Close-up portrait of a serene, beautiful feminine AI entity. Use as the chatbot's avatar and in the Personality customization section.",
+        "category": "avatar"
+      },
+      "bg_texture": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/afce95ee-e6b0-485b-86c0-016f274cbcb7/images/dcc532f5c57473936c84e972c23d6e87434600167484c6d3c3a9b77953437a44.png",
+        "description": "Abstract dark luxury background. Use as a subtle, low-opacity full-screen background overlay (opacity-20 mixed with blend modes) to add texture to the deep midnight blue app background.",
+        "category": "background"
+      },
+      "gen_3d": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/afce95ee-e6b0-485b-86c0-016f274cbcb7/images/dce2f9c165bb0a30c4b7cbce7304073537b654cad76694eb3ed0198655c9f788.png",
+        "description": "3D render of an elegant crystal lotus. Use as a mocked example of a 'generated 3D image' inside the chat history, along with a download button overlay.",
+        "category": "mock_data"
+      },
+      "gen_image": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/afce95ee-e6b0-485b-86c0-016f274cbcb7/images/8a5f2b4415384ae42998ef3ff3892287a10a8ed24a7fd9e51daada10a37792c1.png",
+        "description": "Serene minimalist landscape. Use as a mocked example of a 'generated normal image' inside the chat history.",
+        "category": "mock_data"
+      }
+    },
+    "rules": "Never use placeholder text or dummy image URLs. If an image is missing, do not render the image tag. Always use Next/Image or standard img tags with proper alt text."
+  },
+  "component_instructions": {
+    "shadcn_ui": "Use Shadcn components heavily for the 'Personality Section' (Sliders for Honesty/Creativity, Select dropdowns for Tone, Switch for Free Thinker mode). Customize them to remove the Vercel look by applying the dark luxury palette, removing harsh white borders, and replacing them with border-white/5 and blush pink (#E8B4B8) accents.",
+    "buttons": "Primary buttons should not be flat blue. Use bg-[#E8B4B8] text-black or a very soft gradient. Secondary buttons should be transparent with border-white/10 and hover:bg-white/5.",
+    "data_testid": "Add data-testid to ALL interactive elements, such as chat input, send button, download buttons on media, and personality sliders.",
+    "chat_interface": "The layout must mirror the high-end, uncluttered density of Perplexity, but with dark elegant styling. Media generation results must be embedded as rich cards in the chat flow, not just plain text links."
+  },
+  "instructions_to_main_agent": [
+    "Install required dependencies: yarn add framer-motion @phosphor-icons/react lucide-react clsx tailwind-merge.",
+    "Update tailwind.config.js to include the exact hex codes from the 'colors' object in this JSON under a custom theme extension. Add Cormorant Garamond and Outfit to the font family config.",
+    "Build the Sidebar: Include Navigation (New Chat, Library, Discover), and at the bottom, a 'Personality & Settings' trigger.",
+    "Build the Personality Section: This can be a sliding right panel or a dedicated settings modal/drawer. Include: Tone selector, 'Free Thinker' toggle, and 'Creativity vs Honesty' slider.",
+    "Build the Chat Area: Use an empty state that looks luxurious (large input box centered on screen with a greeting using Cormorant Garamond). Once a user types, transition the input to the bottom and show chat history.",
+    "Mock the AI capabilities: Include a predefined chat history showing standard text responses, a 'Generating 3D image...' state, and the final 3D/Normal image cards using the URLs provided in the media section. Include a 'Download' button (with download icon) on these media cards."
+  ]
+}

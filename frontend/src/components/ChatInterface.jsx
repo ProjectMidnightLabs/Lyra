@@ -7,6 +7,8 @@ import InputBar from './InputBar';
 import PersonalityPanel from './PersonalityPanel';
 import MemoryPanel from './MemoryPanel';
 import AIAvatar from './AIAvatar';
+import SacredGeometryBackground from './SacredGeometryBackground';
+import VoiceController from './VoiceController';
 import { toast } from 'sonner';
 import { Share2, Sparkles } from 'lucide-react';
 import { Button } from './ui/button';
@@ -39,6 +41,10 @@ const ChatInterface = () => {
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const messagesEndRef = useRef(null);
+  const voiceController = VoiceController({
+    onVoiceInput: (text) => sendMessage(text),
+    autoSpeak: false
+  });
 
   useEffect(() => {
     const hasVisited = localStorage.getItem('lyra_visited');
@@ -224,7 +230,10 @@ const ChatInterface = () => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background sacred-pattern">
+    <div className="flex h-screen overflow-hidden bg-background sacred-pattern relative">
+      {/* Sacred Geometry Background */}
+      <SacredGeometryBackground type="flowerOfLife" />
+      
       {isFirstVisit && messages.length === 0 && (
         <div className="absolute inset-0 goddess-bg z-0" />
       )}
@@ -246,7 +255,8 @@ const ChatInterface = () => {
         </div>
 
         {currentSession && messages.length > 0 && (
-          <div className="absolute top-4 right-4 z-10">
+          <div className="absolute top-4 right-4 z-10 flex gap-2">
+            <voiceController.VoiceButton />
             <Button
               onClick={shareChat}
               className="bg-surface/80 backdrop-blur-sm neon-border hover:shadow-neon-pink text-neonGreen rounded-xl transition-all"

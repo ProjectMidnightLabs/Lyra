@@ -1,14 +1,17 @@
 import React, { useState, useRef } from 'react';
-import { Send, Image, Video, Sparkles, Upload } from 'lucide-react';
+import { Send, Image, Video, Sparkles, Upload, FileText } from 'lucide-react';
 import { Button } from './ui/button';
 import { toast } from 'sonner';
+import Tesseract from 'tesseract.js';
 
 const InputBar = ({ onSendMessage, onGenerateImage, onGenerateVideo, disabled }) => {
   const [input, setInput] = useState('');
   const [showOptions, setShowOptions] = useState(false);
   const [uploadedImage, setUploadedImage] = useState(null);
+  const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
+  const ocrInputRef = useRef(null);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -53,6 +56,42 @@ const InputBar = ({ onSendMessage, onGenerateImage, onGenerateVideo, disabled })
     }
   };
 
+  const handleOCRUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setIsProcessingOCR(true);
+    toast.info('Reading text from your image...');
+
+    try {
+      const result = await Tesseract.recognize(
+        file,
+        'eng',
+        {
+          logger: (m) => {
+            if (m.status === 'recognizing text') {
+              console.log(`OCR Progress: ${Math.round(m.progress * 100)}%`);
+            }
+          }
+        }
+      );
+
+      const extractedText = result.data.text;
+      
+      if (extractedText.trim()) {
+        setInput(prev => prev + (prev ? '\n\n' : '') + `[Text from image]:\n${extractedText}`);
+        toast.success('✨ Text extracted from your notes!');
+      } else {
+        toast.error('No text found in image');
+      }
+    } catch (error) {
+      console.error('OCR Error:', error);
+      toast.error('Failed to read text from image');
+    } finally {
+      setIsProcessingOCR(false);
+    }
+  };
+
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -67,8 +106,8 @@ const InputBar = ({ onSendMessage, onGenerateImage, onGenerateVideo, disabled })
           <div className="mb-4 flex flex-wrap gap-2" data-testid="generation-options">
             <Button
               onClick={handleGenerateImage}
-              disabled={disabled}
-              className="bg-surfaceElevated hover:bg-surfaceElevated/80 border border-primary/30 text-textPrimary font-body rounded-xl transition-all hover:-translate-y-0.5"
+              disabled={disabled || isProcessingOCR}
+              className="bg-surfaceElevated hover:bg-surfaceElevated/80 neon-border hover:shadow-neon-pink text-neonGreen font-body rounded-xl transition-all"
               data-testid="generate-image-button"
             >
               <Image size={16} className="mr-2" />
@@ -76,8 +115,8 @@ const InputBar = ({ onSendMessage, onGenerateImage, onGenerateVideo, disabled })
             </Button>
             <Button
               onClick={handleGenerateVideo}
-              disabled={disabled}
-              className="bg-surfaceElevated hover:bg-surfaceElevated/80 border border-secondary/30 text-textPrimary font-body rounded-xl transition-all hover:-translate-y-0.5"
+              disabled={disabled || isProcessingOCR}
+              className="bg-surfaceElevated hover:bg-surfaceElevated/80 neon-border hover:shadow-neon-green text-secondary font-body rounded-xl transition-all"
               data-testid="generate-video-button"
             >
               <Video size={16} className="mr-2" />
@@ -85,18 +124,34 @@ const InputBar = ({ onSendMessage, onGenerateImage, onGenerateVideo, disabled })
             </Button>
             <Button
               onClick={() => fileInputRef.current?.click()}
-              disabled={disabled}
-              className="bg-surfaceElevated hover:bg-surfaceElevated/80 border border-accent/30 text-textPrimary font-body rounded-xl transition-all hover:-translate-y-0.5"
+              disabled={disabled || isProcessingOCR}
+              className="bg-surfaceElevated hover:bg-surfaceElevated/80 neon-border hover:shadow-neon-green text-accent font-body rounded-xl transition-all"
               data-testid="upload-image-button"
             >
               <Upload size={16} className="mr-2" />
-              {uploadedImage ? 'Image Uploaded ✓' : 'Upload Image'}
+              {uploadedImage ? 'Image Uploaded ✓' : 'Upload for Analysis'}
+            </Button>
+            <Button
+              onClick={() => ocrInputRef.current?.click()}
+              disabled={disabled || isProcessingOCR}
+              className="bg-surfaceElevated hover:bg-surfaceElevated/80 neon-border hover:shadow-neon-pink text-neonGreen font-body rounded-xl transition-all"
+              data-testid="ocr-upload-button"
+            >
+              <FileText size={16} className="mr-2" />
+              {isProcessingOCR ? 'Reading Notes...' : 'Read My Notes (OCR)'}
             </Button>
             <input
               ref={fileInputRef}
               type="file"
               accept="image/*"
               onChange={handleImageUpload}
+              className="hidden"
+            />
+            <input
+              ref={ocrInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleOCRUpload}
               className="hidden"
             />
           </div>

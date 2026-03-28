@@ -6,9 +6,9 @@ import ChatMessage from './ChatMessage';
 import InputBar from './InputBar';
 import PersonalityPanel from './PersonalityPanel';
 import MemoryPanel from './MemoryPanel';
-import EmptyState from './EmptyState';
+import AIAvatar from './AIAvatar';
 import { toast } from 'sonner';
-import { Share2 } from 'lucide-react';
+import { Share2, Sparkles } from 'lucide-react';
 import { Button } from './ui/button';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -21,23 +21,45 @@ const ChatInterface = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showPersonality, setShowPersonality] = useState(false);
   const [showMemory, setShowMemory] = useState(false);
+  const [isFirstVisit, setIsFirstVisit] = useState(false);
   const [personality, setPersonality] = useState({
-    creativity_level: 0.9,
+    creativity_level: 0.95,
     honesty_level: 1.0,
     free_thinker_mode: true,
     unconventional_thinking: true,
     technical_depth: true,
+    ultra_detailed_mode: true,
+    immersive_roleplay: false,
+    vision_analysis: true,
+    nsfw_mode: false,
     tone: 'feminine',
     custom_instructions: '',
-    temperature: 0.95
+    temperature: 0.98,
+    max_tokens: 4000
   });
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
+    const hasVisited = localStorage.getItem('lyra_visited');
+    if (!hasVisited) {
+      setIsFirstVisit(true);
+      localStorage.setItem('lyra_visited', 'true');
+    }
+    
     loadSessions();
     loadPersonality();
   }, []);
+
+  useEffect(() => {
+    if (sessions.length > 0 && !currentSession) {
+      if (messages.length === 0) {
+        createNewSession();
+      } else {
+        setCurrentSession(sessions[0]);
+      }
+    }
+  }, [sessions]);
 
   useEffect(() => {
     if (currentSession) {
@@ -57,9 +79,6 @@ const ChatInterface = () => {
     try {
       const response = await axios.get(`${API}/chat/sessions`);
       setSessions(response.data);
-      if (response.data.length > 0 && !currentSession) {
-        setCurrentSession(response.data[0]);
-      }
     } catch (error) {
       console.error('Error loading sessions:', error);
     }
@@ -100,6 +119,7 @@ const ChatInterface = () => {
   const sendMessage = async (message, imageData = null) => {
     if (!currentSession) {
       await createNewSession();
+      setTimeout(() => sendMessage(message, imageData), 500);
       return;
     }
 
@@ -124,6 +144,8 @@ const ChatInterface = () => {
   const generateImage = async (prompt) => {
     if (!currentSession) {
       await createNewSession();
+      setTimeout(() => generateImage(prompt), 500);
+      return;
     }
 
     setIsLoading(true);
@@ -148,6 +170,8 @@ const ChatInterface = () => {
   const generateVideo = async (prompt, duration = 4) => {
     if (!currentSession) {
       await createNewSession();
+      setTimeout(() => generateVideo(prompt, duration), 500);
+      return;
     }
 
     setIsLoading(true);
@@ -200,7 +224,11 @@ const ChatInterface = () => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen overflow-hidden bg-background sacred-pattern">
+      {isFirstVisit && messages.length === 0 && (
+        <div className="absolute inset-0 goddess-bg z-0" />
+      )}
+
       <Sidebar
         sessions={sessions}
         currentSession={currentSession}
@@ -212,14 +240,16 @@ const ChatInterface = () => {
         onToggle={() => setSidebarOpen(!sidebarOpen)}
       />
 
-      <div className="flex-1 flex flex-col relative">
-        {/* Share button */}
+      <div className="flex-1 flex flex-col relative z-10">
+        <div className="absolute top-4 left-4 z-20">
+          <AIAvatar isThinking={isLoading} mood={isLoading ? 'thoughtful' : 'neutral'} />
+        </div>
+
         {currentSession && messages.length > 0 && (
           <div className="absolute top-4 right-4 z-10">
             <Button
               onClick={shareChat}
-              variant="outline"
-              className="bg-surface/80 backdrop-blur-sm border-borderLight hover:bg-surfaceElevated text-textPrimary rounded-xl"
+              className="bg-surface/80 backdrop-blur-sm neon-border hover:shadow-neon-pink text-neonGreen rounded-xl transition-all"
               data-testid="share-chat-button"
             >
               <Share2 size={16} className="mr-2" />
@@ -228,22 +258,48 @@ const ChatInterface = () => {
           </div>
         )}
 
-        {messages.length === 0 ? (
-          <EmptyState
-            onStartChat={(message) => sendMessage(message)}
-            onGenerateImage={(prompt) => generateImage(prompt)}
-            onGenerateVideo={(prompt) => generateVideo(prompt)}
-          />
-        ) : (
-          <div className="flex-1 overflow-y-auto px-4 py-8">
-            <div className="max-w-4xl mx-auto space-y-6">
+        {messages.length === 0 && (
+          <div className="flex-1 flex items-center justify-center p-8">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="text-center space-y-6 max-w-2xl"
+            >
+              <div className="w-32 h-32 mx-auto">
+                <AIAvatar isThinking={false} mood="excited" />
+              </div>
+              
+              <h1 className="font-heading text-5xl lg:text-6xl font-light text-primary tracking-tighter neon-text">
+                Welcome to Lyra
+              </h1>
+              
+              <p className="text-lg text-secondary font-body leading-relaxed">
+                Ultra-Advanced AI • Vision Analysis • Voice Interaction • Sacred Intelligence
+              </p>
+
+              <div className="flex flex-col gap-3 max-w-md mx-auto mt-8">
+                <Button
+                  onClick={() => sendMessage("Tell me about your capabilities")}
+                  className="bg-primary/20 neon-border hover:shadow-neon-pink text-neonGreen font-body rounded-xl py-6 transition-all"
+                >
+                  <Sparkles className="mr-2" size={18} />
+                  Explore My Capabilities
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {messages.length > 0 && (
+          <div className="flex-1 overflow-y-auto px-4 py-8 pb-32">
+            <div className="max-w-5xl mx-auto space-y-6">
               <AnimatePresence>
                 {messages.map((message, index) => (
                   <motion.div
                     key={message.id}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
+                    transition={{ delay: index * 0.05 }}
                   >
                     <ChatMessage message={message} />
                   </motion.div>
@@ -253,12 +309,12 @@ const ChatInterface = () => {
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  className="flex items-center space-x-2 text-primary"
+                  className="flex items-center space-x-3 text-primary pl-4"
                 >
-                  <div className="w-2 h-2 bg-primary rounded-full animate-pulse-glow"></div>
-                  <div className="w-2 h-2 bg-primary rounded-full animate-pulse-glow" style={{ animationDelay: '0.2s' }}></div>
-                  <div className="w-2 h-2 bg-primary rounded-full animate-pulse-glow" style={{ animationDelay: '0.4s' }}></div>
-                  <span className="ml-2 text-sm font-body">Lyra is thinking...</span>
+                  <div className="w-12 h-12">
+                    <AIAvatar isThinking={true} mood="thoughtful" />
+                  </div>
+                  <span className="text-sm font-body neon-text">Lyra is crafting a response...</span>
                 </motion.div>
               )}
               <div ref={messagesEndRef} />

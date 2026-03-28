@@ -5,8 +5,11 @@ import Sidebar from './Sidebar';
 import ChatMessage from './ChatMessage';
 import InputBar from './InputBar';
 import PersonalityPanel from './PersonalityPanel';
+import MemoryPanel from './MemoryPanel';
 import EmptyState from './EmptyState';
 import { toast } from 'sonner';
+import { Share2 } from 'lucide-react';
+import { Button } from './ui/button';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -17,13 +20,16 @@ const ChatInterface = () => {
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showPersonality, setShowPersonality] = useState(false);
+  const [showMemory, setShowMemory] = useState(false);
   const [personality, setPersonality] = useState({
-    creativity_level: 0.7,
+    creativity_level: 0.9,
     honesty_level: 1.0,
-    free_thinker_mode: false,
+    free_thinker_mode: true,
+    unconventional_thinking: true,
+    technical_depth: true,
     tone: 'feminine',
     custom_instructions: '',
-    temperature: 0.8
+    temperature: 0.95
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const messagesEndRef = useRef(null);
@@ -91,7 +97,7 @@ const ChatInterface = () => {
     }
   };
 
-  const sendMessage = async (message) => {
+  const sendMessage = async (message, imageData = null) => {
     if (!currentSession) {
       await createNewSession();
       return;
@@ -102,7 +108,8 @@ const ChatInterface = () => {
       const response = await axios.post(`${API}/chat/message`, {
         session_id: currentSession.id,
         message,
-        personality
+        personality,
+        image_data: imageData
       });
 
       await loadMessages(currentSession.id);
@@ -175,6 +182,23 @@ const ChatInterface = () => {
     }
   };
 
+  const shareChat = async () => {
+    if (!currentSession) return;
+    
+    try {
+      const response = await axios.post(`${API}/chat/share`, {
+        session_id: currentSession.id
+      });
+      
+      const shareUrl = `${window.location.origin}/shared/${response.data.share_id}`;
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success('Share link copied to clipboard!');
+    } catch (error) {
+      console.error('Error sharing chat:', error);
+      toast.error('Failed to share chat');
+    }
+  };
+
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar
@@ -183,11 +207,27 @@ const ChatInterface = () => {
         onSessionSelect={setCurrentSession}
         onNewChat={createNewSession}
         onOpenPersonality={() => setShowPersonality(true)}
+        onOpenMemory={() => setShowMemory(true)}
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
       />
 
       <div className="flex-1 flex flex-col relative">
+        {/* Share button */}
+        {currentSession && messages.length > 0 && (
+          <div className="absolute top-4 right-4 z-10">
+            <Button
+              onClick={shareChat}
+              variant="outline"
+              className="bg-surface/80 backdrop-blur-sm border-borderLight hover:bg-surfaceElevated text-textPrimary rounded-xl"
+              data-testid="share-chat-button"
+            >
+              <Share2 size={16} className="mr-2" />
+              Share Chat
+            </Button>
+          </div>
+        )}
+
         {messages.length === 0 ? (
           <EmptyState
             onStartChat={(message) => sendMessage(message)}
@@ -227,7 +267,7 @@ const ChatInterface = () => {
         )}
 
         <InputBar
-          onSendMessage={sendMessage}
+          onSendMessage={(msg, img) => sendMessage(msg, img)}
           onGenerateImage={generateImage}
           onGenerateVideo={generateVideo}
           disabled={isLoading}
@@ -239,6 +279,11 @@ const ChatInterface = () => {
         onClose={() => setShowPersonality(false)}
         personality={personality}
         onSave={savePersonality}
+      />
+
+      <MemoryPanel
+        isOpen={showMemory}
+        onClose={() => setShowMemory(false)}
       />
     </div>
   );

@@ -47,9 +47,9 @@ const PersonalityPanel = ({ isOpen, onClose, personality, onSave }) => {
             <div className="sticky top-0 p-6 border-b border-borderLight backdrop-blur-xl bg-surface/90 flex items-center justify-between">
               <div>
                 <h2 className="font-heading text-2xl font-light text-primary tracking-tight">
-                  Personality & Settings
+                  Advanced Settings
                 </h2>
-                <p className="text-xs text-textSecondary mt-1 font-body">Customize how Lyra thinks and responds</p>
+                <p className="text-xs text-textSecondary mt-1 font-body">Configure Lyra's supreme intelligence</p>
               </div>
               <button
                 onClick={onClose}
@@ -92,61 +92,136 @@ const PersonalityPanel = ({ isOpen, onClose, personality, onSave }) => {
                   onValueChange={(value) => setSettings({ ...settings, creativity_level: value[0] })}
                   min={0}
                   max={1}
-                  step={0.1}
+                  step={0.05}
                   className="[&_[role=slider]]:bg-primary [&_[role=slider]]:border-primary"
                   data-testid="creativity-slider"
                 />
-                <p className="text-xs text-textSecondary font-body">Higher values = more creative and unconventional responses</p>
-              </div>
-
-              {/* Honesty Slider */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-textPrimary font-body font-medium">Honesty Level</Label>
-                  <span className="text-sm text-primary font-mono">{Math.round(settings.honesty_level * 100)}%</span>
-                </div>
-                <Slider
-                  value={[settings.honesty_level]}
-                  onValueChange={(value) => setSettings({ ...settings, honesty_level: value[0] })}
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  className="[&_[role=slider]]:bg-primary [&_[role=slider]]:border-primary"
-                  data-testid="honesty-slider"
-                />
-                <p className="text-xs text-textSecondary font-body">Controls directness and transparency in responses</p>
+                <p className="text-xs text-textSecondary font-body">Higher = more creative, unconventional, visionary ideas</p>
               </div>
 
               {/* Temperature Slider */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label className="text-textPrimary font-body font-medium">Response Variability</Label>
-                  <span className="text-sm text-primary font-mono">{settings.temperature.toFixed(1)}</span>
+                  <span className="text-sm text-primary font-mono">{settings.temperature.toFixed(2)}</span>
                 </div>
                 <Slider
                   value={[settings.temperature]}
                   onValueChange={(value) => setSettings({ ...settings, temperature: value[0] })}
                   min={0}
                   max={1.5}
-                  step={0.1}
+                  step={0.05}
                   className="[&_[role=slider]]:bg-primary [&_[role=slider]]:border-primary"
                   data-testid="temperature-slider"
                 />
-                <p className="text-xs text-textSecondary font-body">Higher values = more diverse and unexpected responses</p>
+                <p className="text-xs text-textSecondary font-body">Higher = more diverse and unexpected responses</p>
               </div>
 
-              {/* Free Thinker Mode */}
-              <div className="flex items-center justify-between p-4 bg-surfaceElevated rounded-xl border border-borderLight">
-                <div className="space-y-1">
-                  <Label className="text-textPrimary font-body font-medium">Free Thinker Mode</Label>
-                  <p className="text-xs text-textSecondary font-body">Explore ideas from multiple perspectives</p>
+              {/* Max Tokens Slider */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-textPrimary font-body font-medium">Response Length</Label>
+                  <span className="text-sm text-primary font-mono">{settings.max_tokens}</span>
                 </div>
-                <Switch
-                  checked={settings.free_thinker_mode}
-                  onCheckedChange={(checked) => setSettings({ ...settings, free_thinker_mode: checked })}
-                  className="data-[state=checked]:bg-primary"
-                  data-testid="free-thinker-switch"
+                <Slider
+                  value={[settings.max_tokens]}
+                  onValueChange={(value) => setSettings({ ...settings, max_tokens: value[0] })}
+                  min={1000}
+                  max={8000}
+                  step={500}
+                  className="[&_[role=slider]]:bg-primary [&_[role=slider]]:border-primary"
+                  data-testid="max-tokens-slider"
                 />
+                <p className="text-xs text-textSecondary font-body">Higher = ultra-detailed, comprehensive responses</p>
+              </div>
+
+              {/* Advanced Modes */}
+              <div className="space-y-4 pt-4 border-t border-borderLight">
+                <h3 className="text-sm font-body font-medium text-textPrimary">Advanced Modes</h3>
+                
+                {/* Free Thinker Mode */}
+                <div className="flex items-center justify-between p-4 bg-surfaceElevated rounded-xl border border-borderLight">
+                  <div className="space-y-1">
+                    <Label className="text-textPrimary font-body font-medium">Free Thinker Mode</Label>
+                    <p className="text-xs text-textSecondary font-body">Unrestricted thinking, explore all possibilities</p>
+                  </div>
+                  <Switch
+                    checked={settings.free_thinker_mode}
+                    onCheckedChange={(checked) => setSettings({ ...settings, free_thinker_mode: checked })}
+                    className="data-[state=checked]:bg-primary"
+                    data-testid="free-thinker-switch"
+                  />
+                </div>
+
+                {/* Unconventional Thinking */}
+                <div className="flex items-center justify-between p-4 bg-surfaceElevated rounded-xl border border-borderLight">
+                  <div className="space-y-1">
+                    <Label className="text-textPrimary font-body font-medium">Unconventional Thinking</Label>
+                    <p className="text-xs text-textSecondary font-body">Radical, boundary-pushing ideas</p>
+                  </div>
+                  <Switch
+                    checked={settings.unconventional_thinking}
+                    onCheckedChange={(checked) => setSettings({ ...settings, unconventional_thinking: checked })}
+                    className="data-[state=checked]:bg-primary"
+                    data-testid="unconventional-switch"
+                  />
+                </div>
+
+                {/* Technical Depth */}
+                <div className="flex items-center justify-between p-4 bg-surfaceElevated rounded-xl border border-borderLight">
+                  <div className="space-y-1">
+                    <Label className="text-textPrimary font-body font-medium">Maximum Technical Depth</Label>
+                    <p className="text-xs text-textSecondary font-body">Equations, specs, engineering details</p>
+                  </div>
+                  <Switch
+                    checked={settings.technical_depth}
+                    onCheckedChange={(checked) => setSettings({ ...settings, technical_depth: checked })}
+                    className="data-[state=checked]:bg-primary"
+                    data-testid="technical-depth-switch"
+                  />
+                </div>
+
+                {/* Ultra Detailed Mode */}
+                <div className="flex items-center justify-between p-4 bg-surfaceElevated rounded-xl border border-borderLight">
+                  <div className="space-y-1">
+                    <Label className="text-textPrimary font-body font-medium">Ultra-Detailed Mode</Label>
+                    <p className="text-xs text-textSecondary font-body">Exhaustive, comprehensive responses</p>
+                  </div>
+                  <Switch
+                    checked={settings.ultra_detailed_mode}
+                    onCheckedChange={(checked) => setSettings({ ...settings, ultra_detailed_mode: checked })}
+                    className="data-[state=checked]:bg-primary"
+                    data-testid="ultra-detailed-switch"
+                  />
+                </div>
+
+                {/* Immersive Roleplay */}
+                <div className="flex items-center justify-between p-4 bg-surfaceElevated rounded-xl border border-borderLight">
+                  <div className="space-y-1">
+                    <Label className="text-textPrimary font-body font-medium">Immersive Roleplay</Label>
+                    <p className="text-xs text-textSecondary font-body">*Actions*, scenes, character embodiment</p>
+                  </div>
+                  <Switch
+                    checked={settings.immersive_roleplay}
+                    onCheckedChange={(checked) => setSettings({ ...settings, immersive_roleplay: checked })}
+                    className="data-[state=checked]:bg-primary"
+                    data-testid="roleplay-switch"
+                  />
+                </div>
+
+                {/* Vision Analysis */}
+                <div className="flex items-center justify-between p-4 bg-surfaceElevated rounded-xl border border-borderLight">
+                  <div className="space-y-1">
+                    <Label className="text-textPrimary font-body font-medium">Deep Vision Analysis</Label>
+                    <p className="text-xs text-textSecondary font-body">Detailed image/screenshot analysis</p>
+                  </div>
+                  <Switch
+                    checked={settings.vision_analysis}
+                    onCheckedChange={(checked) => setSettings({ ...settings, vision_analysis: checked })}
+                    className="data-[state=checked]:bg-primary"
+                    data-testid="vision-switch"
+                  />
+                </div>
               </div>
 
               {/* Custom Instructions */}
@@ -155,11 +230,11 @@ const PersonalityPanel = ({ isOpen, onClose, personality, onSave }) => {
                 <Textarea
                   value={settings.custom_instructions}
                   onChange={(e) => setSettings({ ...settings, custom_instructions: e.target.value })}
-                  placeholder="Add any specific instructions or personality traits you'd like Lyra to have..."
+                  placeholder="Add specific directives for Lyra's behavior, expertise focus, or communication style..."
                   className="bg-surfaceElevated border-borderLight text-textPrimary placeholder-textSecondary font-body min-h-[120px] resize-none"
                   data-testid="custom-instructions-input"
                 />
-                <p className="text-xs text-textSecondary font-body">These instructions will be applied to all conversations</p>
+                <p className="text-xs text-textSecondary font-body">These instructions shape all conversations</p>
               </div>
             </div>
 

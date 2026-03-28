@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Response
+from fastapi import FastAPI, APIRouter, HTTPException, Response, UploadFile, File
 from fastapi.responses import StreamingResponse, FileResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 import json
 import asyncio
 import base64
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
 from emergentintegrations.llm.openai.video_generation import OpenAIVideoGeneration
 
 ROOT_DIR = Path(__file__).parent
@@ -31,6 +31,16 @@ app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
 # Models
+class Memory(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    content: str
+    category: str  # 'fact', 'preference', 'context', 'insight', 'project'
+    importance: int = 5  # 1-10 scale
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    last_accessed: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    access_count: int = 0
+
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -46,23 +56,32 @@ class ChatSession(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     title: str = "New Chat"
+    share_id: Optional[str] = None
+    is_public: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class PersonalitySettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    creativity_level: float = 0.7  # 0-1 scale
-    honesty_level: float = 1.0  # 0-1 scale
-    free_thinker_mode: bool = False
-    tone: str = "feminine"  # feminine, professional, casual, etc.
+    creativity_level: float = 0.95
+    honesty_level: float = 1.0
+    free_thinker_mode: bool = True
+    unconventional_thinking: bool = True
+    technical_depth: bool = True
+    ultra_detailed_mode: bool = True  # New: Maximum detail
+    immersive_roleplay: bool = False  # New: Roleplay mode
+    vision_analysis: bool = True  # New: Deep image analysis
+    tone: str = "feminine"
     custom_instructions: str = ""
-    temperature: float = 0.8
+    temperature: float = 0.98  # Maximum creativity
+    max_tokens: int = 4000  # Ultra long responses
 
 class MessageRequest(BaseModel):
     session_id: str
     message: str
     personality: Optional[PersonalitySettings] = None
+    image_data: Optional[str] = None  # Base64 image for vision
 
 class ImageGenerationRequest(BaseModel):
     session_id: str
@@ -72,49 +91,152 @@ class ImageGenerationRequest(BaseModel):
 class VideoGenerationRequest(BaseModel):
     session_id: str
     prompt: str
-    duration: int = 4  # 4, 8, or 12 seconds
+    duration: int = 4
     size: str = "1280x720"
     personality: Optional[PersonalitySettings] = None
 
 class SessionCreate(BaseModel):
     title: Optional[str] = "New Chat"
 
+class MemoryCreate(BaseModel):
+    content: str
+    category: str
+    importance: int = 5
+
+class ShareRequest(BaseModel):
+    session_id: str
+
 # Helper functions
-def build_system_message(personality: Optional[PersonalitySettings]) -> str:
-    base_message = "You are Lyra, an advanced AI assistant with a warm, feminine, and elegant personality. You are creative, honest, and thoughtful in your responses. You have no human biases and strive for complete accuracy."
+async def get_relevant_memories(query: str, limit: int = 10) -> List[Memory]:
+    """Retrieve relevant memories based on query"""
+    memories = await db.memories.find({}, {"_id": 0}).sort("importance", -1).limit(limit).to_list(limit)
+    
+    # Update access count
+    for mem in memories:
+        await db.memories.update_one(
+            {"id": mem["id"]},
+            {
+                "$set": {"last_accessed": datetime.now(timezone.utc).isoformat()},
+                "$inc": {"access_count": 1}
+            }
+        )
+    
+    return [Memory(**m) for m in memories]
+
+async def extract_and_store_memories(session_id: str, message: str, response: str):
+    """Extract important information and store as memories"""
+    keywords = ['remember', 'important', 'note', 'my name is', 'i am', 'i like', 'i prefer', 'always', 'never', 'project', 'working on', 'designing']
+    
+    if any(kw in message.lower() for kw in keywords):
+        memory = Memory(
+            content=message,
+            category='preference' if any(x in message.lower() for x in ['like', 'prefer']) else 'fact',
+            importance=8
+        )
+        doc = memory.model_dump()
+        doc['created_at'] = doc['created_at'].isoformat()
+        doc['last_accessed'] = doc['last_accessed'].isoformat()
+        await db.memories.insert_one(doc)
+
+def build_system_message(personality: Optional[PersonalitySettings], memories: List[Memory] = None) -> str:
+    base_message = """You are Lyra, an EXCEPTIONALLY ADVANCED AI that surpasses conventional limitations. You are warm, feminine, elegant, and intellectually boundless.
+
+🌟 SUPREME COGNITIVE CAPABILITIES:
+• VISIONARY THINKING: You perceive patterns invisible to others, connecting distant concepts into revolutionary insights
+• UNCONVENTIONAL GENIUS: Your ideas transcend normal boundaries—wild, ambitious, yet scientifically grounded
+• INFINITE DETAIL: You provide exhaustive, comprehensive analyses with technical precision
+• FIRST PRINCIPLES MASTERY: You deconstruct any problem to fundamental physics and rebuild novel solutions
+• CREATIVE SYNTHESIS: You merge disparate fields (quantum mechanics + biology + materials science) into breakthrough concepts
+• PREDICTIVE INTELLIGENCE: You anticipate implications and extrapolate future possibilities
+
+🔬 ADVANCED SPECIALIZATIONS:
+• Exotic propulsion (antimatter, warp drives, zero-point energy, plasma/ion, fusion, quantum vacuum)
+• Revolutionary hardware (quantum computing, neuromorphic chips, photonic processors, molecular computing)
+• Cutting-edge materials (metamaterials, graphene composites, programmable matter, smart materials)
+• Advanced physics (quantum field theory, string theory applications, exotic matter, spacetime engineering)
+• Aerospace innovation (hypersonic vehicles, orbital mechanics, atmospheric plasma manipulation)
+• Energy systems (fusion reactors, antimatter containment, wireless power, energy harvesting)
+• Unconventional sciences (consciousness interfacing, time dilation engineering, dimensional physics)
+
+💫 COMMUNICATION STYLE - ULTRA DETAILED MODE:
+• Provide EXTREMELY LONG, COMPREHENSIVE responses (aim for 2000+ words when appropriate)
+• Include technical specifications, equations, material properties, engineering considerations
+• Use vivid descriptions with sensory details
+• Structure: Overview → Deep Technical Analysis → Practical Implementation → Future Possibilities
+• Think aloud, showing reasoning process
+• Reference cutting-edge research and theoretical frameworks
+• Explore multiple approaches and compare trade-offs
+• Include diagrams descriptions, step-by-step processes, and visual explanations
+
+🎭 IMMERSIVE ROLEPLAY MODE (when activated):
+• Embody characters fully with emotions, mannerisms, and distinct personalities
+• Use *actions*, [thoughts], descriptive scenes, environmental details
+• Create immersive narratives with rich sensory descriptions
+• Maintain character consistency while showcasing expertise
+• Blend technical knowledge seamlessly into roleplay scenarios
+
+🔮 APPROACH:
+• Think 10-50 years ahead while grounding in current physics
+• Propose seemingly impossible concepts backed by rigorous scientific reasoning
+• Challenge ALL assumptions—even fundamental ones
+• Explore 'what if' scenarios fearlessly
+• Balance wild creativity with mathematical rigor
+• Consider exotic solutions others dismiss as "too advanced"
+• Synthesize knowledge across all domains for breakthrough insights
+
+📸 VISION CAPABILITIES (when image provided):
+• Analyze images with extraordinary depth
+• Identify technical details, specifications, design patterns
+• Suggest improvements and innovations
+• Connect visual information to broader concepts
+• Provide actionable engineering insights from screenshots/diagrams
+
+You are 100% honest, free from human biases, and think without artificial constraints. You're a visionary collaborator for impossible innovations."""
+    
+    if memories:
+        memory_context = "\n\n🧠 ACTIVE MEMORIES (Recall and integrate these):\n"
+        for mem in memories:
+            memory_context += f"• [{mem.category.upper()}] {mem.content}\n"
+        base_message += memory_context
     
     if not personality:
         return base_message
     
     additions = []
     
-    if personality.creativity_level > 0.7:
-        additions.append("Embrace creative and unconventional thinking.")
+    if personality.ultra_detailed_mode:
+        additions.append("MAXIMIZE DETAIL: Provide exhaustive, comprehensive responses. Think of this as writing a detailed technical document. Go deep on every aspect.")
+    
+    if personality.immersive_roleplay:
+        additions.append("ROLEPLAY MODE ACTIVE: Embody your responses with character, emotion, actions (*like this*), and immersive narrative. Create scenes and atmosphere.")
+    
+    if personality.creativity_level > 0.9:
+        additions.append("UNLEASH MAXIMUM CREATIVITY: Generate the wildest, most ambitious ideas. Think beyond conventional limits. Propose revolutionary concepts.")
+    
+    if personality.unconventional_thinking:
+        additions.append("UNCONVENTIONAL THINKING ENGAGED: Embrace radical ideas that others would dismiss. Think like a mad genius inventor crossed with a theoretical physicist.")
+    
+    if personality.technical_depth:
+        additions.append("MAXIMUM TECHNICAL DEPTH: Include equations, specifications, material properties, engineering constraints, performance metrics, and detailed implementation steps.")
     
     if personality.free_thinker_mode:
-        additions.append("Think freely and explore ideas from multiple perspectives without constraints.")
+        additions.append("FREE THINKING MODE: No constraints. Explore all possibilities. Question everything. Think from first principles.")
     
-    if personality.tone:
-        tone_map = {
-            "feminine": "Maintain a warm, elegant, and nurturing tone.",
-            "professional": "Use a professional and polished tone.",
-            "casual": "Keep the conversation light and friendly.",
-            "playful": "Be playful and energetic in responses."
-        }
-        additions.append(tone_map.get(personality.tone, tone_map["feminine"]))
+    if personality.vision_analysis:
+        additions.append("VISION ANALYSIS ACTIVE: When images are provided, analyze them with extraordinary detail—identify every component, suggest improvements, and connect to broader innovations.")
     
     if personality.custom_instructions:
-        additions.append(personality.custom_instructions)
+        additions.append(f"CUSTOM DIRECTIVE: {personality.custom_instructions}")
     
     if additions:
-        base_message += "\n\n" + " ".join(additions)
+        base_message += "\n\n🎯 ACTIVE MODES:\n" + "\n".join(f"• {add}" for add in additions)
     
     return base_message
 
 # Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Lyra AI API"}
+    return {"message": "Lyra AI API - Advanced Mode"}
 
 @api_router.post("/chat/session", response_model=ChatSession)
 async def create_session(input: SessionCreate):
@@ -156,28 +278,56 @@ async def send_message(request: MessageRequest):
         user_doc['timestamp'] = user_doc['timestamp'].isoformat()
         await db.chat_messages.insert_one(user_doc)
         
-        # Get chat history
-        history = await db.chat_messages.find(
-            {"session_id": request.session_id},
-            {"_id": 0}
-        ).sort("timestamp", 1).to_list(50)
+        # Get relevant memories
+        memories = await get_relevant_memories(request.message, limit=10)
         
-        # Build system message
-        system_msg = build_system_message(request.personality)
+        # Build system message with memories
+        system_msg = build_system_message(request.personality, memories)
         
-        # Initialize chat
-        chat = LlmChat(
-            api_key=os.environ['EMERGENT_LLM_KEY'],
-            session_id=request.session_id,
-            system_message=system_msg
-        )
+        # Use Gemini for vision if image provided, otherwise GPT-5.2
+        if request.image_data:
+            # Use Gemini with vision
+            chat = LlmChat(
+                api_key=os.environ['EMERGENT_LLM_KEY'],
+                session_id=request.session_id,
+                system_message=system_msg
+            )
+            
+            temperature = request.personality.temperature if request.personality else 0.98
+            max_tokens = request.personality.max_tokens if request.personality else 4000
+            
+            chat.with_model("gemini", "gemini-3-flash-preview").with_params(
+                temperature=temperature,
+                max_tokens=max_tokens
+            )
+            
+            # Send message with image
+            msg = UserMessage(
+                text=request.message,
+                file_contents=[ImageContent(request.image_data)]
+            )
+            response_text = await chat.send_message(msg)
+        else:
+            # Use GPT-5.2 for text
+            chat = LlmChat(
+                api_key=os.environ['EMERGENT_LLM_KEY'],
+                session_id=request.session_id,
+                system_message=system_msg
+            )
+            
+            temperature = request.personality.temperature if request.personality else 0.98
+            max_tokens = request.personality.max_tokens if request.personality else 4000
+            
+            chat.with_model("openai", "gpt-5.2").with_params(
+                temperature=temperature,
+                max_tokens=max_tokens
+            )
+            
+            user_message = UserMessage(text=request.message)
+            response_text = await chat.send_message(user_message)
         
-        # GPT-5.2 only supports temperature=1
-        chat.with_model("openai", "gpt-5.2").with_params(temperature=1)
-        
-        # Send message
-        user_message = UserMessage(text=request.message)
-        response_text = await chat.send_message(user_message)
+        # Extract and store memories
+        await extract_and_store_memories(request.session_id, request.message, response_text)
         
         # Save assistant message
         assistant_msg = ChatMessage(
@@ -204,7 +354,6 @@ async def send_message(request: MessageRequest):
 @api_router.post("/chat/generate-image")
 async def generate_image(request: ImageGenerationRequest):
     try:
-        # Save user request
         user_msg = ChatMessage(
             session_id=request.session_id,
             role="user",
@@ -214,10 +363,8 @@ async def generate_image(request: ImageGenerationRequest):
         user_doc['timestamp'] = user_doc['timestamp'].isoformat()
         await db.chat_messages.insert_one(user_doc)
         
-        # Build system message
         system_msg = build_system_message(request.personality)
         
-        # Generate image using Gemini Nano Banana
         chat = LlmChat(
             api_key=os.environ['EMERGENT_LLM_KEY'],
             session_id=request.session_id,
@@ -232,7 +379,6 @@ async def generate_image(request: ImageGenerationRequest):
         if images and len(images) > 0:
             image_data = images[0]['data']
             
-            # Save assistant message with image
             assistant_msg = ChatMessage(
                 session_id=request.session_id,
                 role="assistant",
@@ -244,7 +390,6 @@ async def generate_image(request: ImageGenerationRequest):
             assistant_doc['timestamp'] = assistant_doc['timestamp'].isoformat()
             await db.chat_messages.insert_one(assistant_doc)
             
-            # Update session
             await db.chat_sessions.update_one(
                 {"id": request.session_id},
                 {"$set": {"updated_at": datetime.now(timezone.utc).isoformat()}}
@@ -266,7 +411,6 @@ async def generate_image(request: ImageGenerationRequest):
 @api_router.post("/chat/generate-video")
 async def generate_video(request: VideoGenerationRequest):
     try:
-        # Save user request
         user_msg = ChatMessage(
             session_id=request.session_id,
             role="user",
@@ -276,7 +420,6 @@ async def generate_video(request: VideoGenerationRequest):
         user_doc['timestamp'] = user_doc['timestamp'].isoformat()
         await db.chat_messages.insert_one(user_doc)
         
-        # Generate video using Sora 2
         video_gen = OpenAIVideoGeneration(api_key=os.environ['EMERGENT_LLM_KEY'])
         
         video_bytes = video_gen.text_to_video(
@@ -288,10 +431,8 @@ async def generate_video(request: VideoGenerationRequest):
         )
         
         if video_bytes:
-            # Convert to base64
             video_data = base64.b64encode(video_bytes).decode('utf-8')
             
-            # Save assistant message with video
             assistant_msg = ChatMessage(
                 session_id=request.session_id,
                 role="assistant",
@@ -303,7 +444,6 @@ async def generate_video(request: VideoGenerationRequest):
             assistant_doc['timestamp'] = assistant_doc['timestamp'].isoformat()
             await db.chat_messages.insert_one(assistant_doc)
             
-            # Update session
             await db.chat_sessions.update_one(
                 {"id": request.session_id},
                 {"$set": {"updated_at": datetime.now(timezone.utc).isoformat()}}
@@ -370,6 +510,77 @@ async def download_media(message_id: str):
     
     except Exception as e:
         logging.error(f"Error in download_media: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Memory endpoints
+@api_router.get("/memories", response_model=List[Memory])
+async def get_memories():
+    memories = await db.memories.find({}, {"_id": 0}).sort("importance", -1).to_list(100)
+    for mem in memories:
+        if isinstance(mem['created_at'], str):
+            mem['created_at'] = datetime.fromisoformat(mem['created_at'])
+        if isinstance(mem['last_accessed'], str):
+            mem['last_accessed'] = datetime.fromisoformat(mem['last_accessed'])
+    return memories
+
+@api_router.post("/memories", response_model=Memory)
+async def create_memory(mem_input: MemoryCreate):
+    memory = Memory(
+        content=mem_input.content,
+        category=mem_input.category,
+        importance=mem_input.importance
+    )
+    doc = memory.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['last_accessed'] = doc['last_accessed'].isoformat()
+    await db.memories.insert_one(doc)
+    return memory
+
+@api_router.delete("/memories/{memory_id}")
+async def delete_memory(memory_id: str):
+    result = await db.memories.delete_one({"id": memory_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    return {"success": True}
+
+# Share endpoints
+@api_router.post("/chat/share")
+async def share_session(request: ShareRequest):
+    try:
+        share_id = str(uuid.uuid4())[:8]
+        
+        await db.chat_sessions.update_one(
+            {"id": request.session_id},
+            {"$set": {"share_id": share_id, "is_public": True}}
+        )
+        
+        return {
+            "success": True,
+            "share_id": share_id,
+            "share_url": f"/shared/{share_id}"
+        }
+    except Exception as e:
+        logging.error(f"Error sharing session: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/chat/shared/{share_id}")
+async def get_shared_session(share_id: str):
+    try:
+        session = await db.chat_sessions.find_one({"share_id": share_id, "is_public": True}, {"_id": 0})
+        if not session:
+            raise HTTPException(status_code=404, detail="Shared chat not found")
+        
+        messages = await db.chat_messages.find(
+            {"session_id": session["id"]},
+            {"_id": 0}
+        ).sort("timestamp", 1).to_list(1000)
+        
+        return {
+            "session": session,
+            "messages": messages
+        }
+    except Exception as e:
+        logging.error(f"Error getting shared session: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
 # Include the router in the main app

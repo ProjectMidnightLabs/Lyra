@@ -1,9 +1,9 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Plus, MessageCircle, Settings, Menu, X } from 'lucide-react';
+import { Plus, MessageCircle, Settings, Menu, X, Brain } from 'lucide-react';
 import { Button } from './ui/button';
 
-const Sidebar = ({ sessions, currentSession, onSessionSelect, onNewChat, onOpenPersonality, isOpen, onToggle }) => {
+const Sidebar = ({ sessions, currentSession, onSessionSelect, onNewChat, onOpenPersonality, onOpenMemory, isOpen, onToggle }) => {
   return (
     <>
       {/* Mobile toggle button */}
@@ -27,7 +27,7 @@ const Sidebar = ({ sessions, currentSession, onSessionSelect, onNewChat, onOpenP
           <h1 className="font-heading text-3xl font-light text-primary tracking-tight" data-testid="app-title">
             Lyra
           </h1>
-          <p className="text-xs text-textSecondary mt-1 font-body">Advanced AI Assistant</p>
+          <p className="text-xs text-textSecondary mt-1 font-body">Ultra-Advanced AI Assistant</p>
         </div>
 
         {/* New Chat Button */}
@@ -63,16 +63,25 @@ const Sidebar = ({ sessions, currentSession, onSessionSelect, onNewChat, onOpenP
           ))}
         </div>
 
-        {/* Personality Settings Button */}
-        <div className="p-4 border-t border-borderLight">
+        {/* Bottom Actions */}
+        <div className="p-4 border-t border-borderLight space-y-2">
+          <Button
+            onClick={onOpenMemory}
+            variant="outline"
+            className="w-full border-borderLight hover:bg-surfaceElevated hover:border-secondary/30 text-textPrimary font-body rounded-xl py-5 transition-all"
+            data-testid="memory-panel-button"
+          >
+            <Brain className="mr-2" size={18} />
+            Memory System
+          </Button>
           <Button
             onClick={onOpenPersonality}
             variant="outline"
-            className="w-full border-borderLight hover:bg-surfaceElevated hover:border-primary/30 text-textPrimary font-body rounded-xl py-6 transition-all"
+            className="w-full border-borderLight hover:bg-surfaceElevated hover:border-primary/30 text-textPrimary font-body rounded-xl py-5 transition-all"
             data-testid="personality-settings-button"
           >
             <Settings className="mr-2" size={18} />
-            Personality & Settings
+            Advanced Settings
           </Button>
         </div>
       </motion.div>

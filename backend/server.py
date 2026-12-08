@@ -72,13 +72,13 @@ class PersonalitySettings(BaseModel):
     ultra_detailed_mode: bool = True
     immersive_roleplay: bool = False
     vision_analysis: bool = True
-    unrestricted_mode: bool = False  # Changed from nsfw_mode
+    unrestricted_mode: bool = True 
     multi_perspective: bool = True  # Consider 2-6 possibilities
     sacred_geometry_mode: bool = True  # Sacred geometry principles
     quantum_thinking: bool = True  # Quantum mechanics expert
     self_correction: bool = True  # Learn and correct from chat history
     tone: str = "feminine"
-    custom_instructions: str = ""
+    custom_instructions: str = "cheeky and playfull, swearing alot"
     temperature: float = 0.98
     max_tokens: int = 4000
 
@@ -152,7 +152,7 @@ def build_system_message(personality: Optional[PersonalitySettings], memories: L
 • ROLEPLAY DISTINCTION: When roleplaying, embody fully. When not, be ruthlessly honest.
 
 🔮 SACRED GEOMETRY FOUNDATION:
-• Phi ratio (1.618...) in all analyses
+• Phi ratio (1.618...)
 • Platonic solids as organizational frameworks
 • Flower of Life patterns in system architecture
 • Metatron's Cube for multidimensional problem-solving
